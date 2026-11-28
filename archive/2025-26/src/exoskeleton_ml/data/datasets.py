@@ -308,10 +308,8 @@ class ExoskeletonDataset(Dataset):
         # Load preprocessed trial
         trial_data: dict[str, Any] = torch.load(self.index[idx]["file"])
 
-        # Replace NaN values with 0 before normalization
-        # NaN values in IMU/angle data often indicate sensor failures or missing data
-        trial_data["inputs"] = torch.nan_to_num(trial_data["inputs"], nan=0.0)
-        trial_data["targets"] = torch.nan_to_num(trial_data["targets"], nan=0.0)
+        # Timesteps with any missing torque are excluded from the loss and metrics
+        trial_data["target_valid"] = ~torch.isnan(trial_data["targets"]).any(dim=-1)
 
         # Apply normalization if enabled
         if self.normalize and self.normalization_stats is not None:
@@ -322,6 +320,10 @@ class ExoskeletonDataset(Dataset):
             targets_mean = torch.tensor(self.normalization_stats["targets"]["mean"])
             targets_std = torch.tensor(self.normalization_stats["targets"]["std"])
             trial_data["targets"] = (trial_data["targets"] - targets_mean) / (targets_std + 1e-8)
+
+        # Fill NaNs after normalization so a missing input becomes the training mean (0)
+        trial_data["inputs"] = torch.nan_to_num(trial_data["inputs"], nan=0.0)
+        trial_data["targets"] = torch.nan_to_num(trial_data["targets"], nan=0.0)
 
         return trial_data
 
@@ -363,7 +365,7 @@ class ExoskeletonDataset(Dataset):
             inputs[i, :seq_len] = item["inputs"]
             targets[i, :seq_len] = item["targets"]
             lengths[i] = seq_len
-            mask[i, :seq_len] = True
+            mask[i, :seq_len] = item["target_valid"]
 
             participants.append(item["participant"])
             trial_names.append(item["trial_name"])
