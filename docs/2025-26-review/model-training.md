@@ -24,10 +24,10 @@ The active default config has five blocks, kernel size 7, and dilations 1, 2, 4,
 ```text
 R = 1 + 2 × (kernel_size − 1) × Σ(dilation_i)
   = 1 + 2 × 6 × (1 + 2 + 4 + 8 + 16)
-  = 373 samples = 3.73 s at 100 Hz
+  = 373 samples ≈ 1.87 s at 200 Hz
 ```
 
-***NOTE***: The often-repeated 187-sample (1.87 s) figure counts one convolution per block. The factory reports that value because it computes `(kernel_size − 1) × (2^num_levels − 1) + 1`; the configured blocks actually have two convolutions each. The small config’s actual field is 121 samples and the large config’s is 1009 samples, versus their config comments’ 61 and 505. The model uses the calculated value only as a reported `eff_hist`; the convolution stack itself determines the true field. ([factory formula](../../archive/2025-26/src/exoskeleton_ml/models/model_factory.py#L33), [two convolutions per block](../../archive/2025-26/src/exoskeleton_ml/models/tcn.py#L82), [default config](../../archive/2025-26/configs/model/tcn.yaml#L13), [small config](../../archive/2025-26/configs/model/tcn_small.yaml#L13), [large config](../../archive/2025-26/configs/model/tcn_large.yaml#L13); independent calculation also recorded in the [team findings doc](https://docs.google.com/document/d/1kilBxeR_R3_EPtA63CWHcPSqFdR6qLgfnSk4lgX6Gxw/edit?usp=sharing))
+***NOTE***: The often-repeated 187-sample (≈0.94 s) figure counts one convolution per block. The factory reports that value because it computes `(kernel_size − 1) × (2^num_levels − 1) + 1`; the configured blocks actually have two convolutions each. The small config’s actual field is 121 samples (≈0.61 s), the default’s is 373 samples (≈1.87 s), and the large config’s is 1009 samples (≈5.05 s), versus their config comments’ 61 and 505 samples. The model uses the calculated value only as a reported `eff_hist`; the convolution stack itself determines the true field. ([factory formula](../../archive/2025-26/src/exoskeleton_ml/models/model_factory.py#L33), [two convolutions per block](../../archive/2025-26/src/exoskeleton_ml/models/tcn.py#L82), [default config](../../archive/2025-26/configs/model/tcn.yaml#L13), [small config](../../archive/2025-26/configs/model/tcn_small.yaml#L13), [large config](../../archive/2025-26/configs/model/tcn_large.yaml#L13); independent calculation also recorded in the [team findings doc](https://docs.google.com/document/d/1kilBxeR_R3_EPtA63CWHcPSqFdR6qLgfnSk4lgX6Gxw/edit?usp=sharing))
 
 ### Why a TCN
 
@@ -44,9 +44,9 @@ The three TCN configs differ in depth, width, kernel size and dropout:
 
 | Config | Blocks | Channels per block | Kernel | Dropout | Actual receptive field |
 |---|---:|---:|---:|---:|---:|
-| `tcn_small` | 4 | 15 | 5 | 0.2 | 121 samples (1.21 s) |
-| `tcn` (default) | 5 | 25 | 7 | 0.2 | 373 samples (3.73 s) |
-| `tcn_large` | 6 | 50 | 9 | 0.3 | 1009 samples (10.09 s) |
+| `tcn_small` | 4 | 15 | 5 | 0.2 | 121 samples (≈0.61 s) |
+| `tcn` (default) | 5 | 25 | 7 | 0.2 | 373 samples (≈1.87 s) |
+| `tcn_large` | 6 | 50 | 9 | 0.3 | 1009 samples (≈5.05 s) |
 
 ([baseline config](../../archive/2025-26/configs/model/baseline.yaml), [small](../../archive/2025-26/configs/model/tcn_small.yaml), [default](../../archive/2025-26/configs/model/tcn.yaml), [large](../../archive/2025-26/configs/model/tcn_large.yaml))
 ### Loss, padding and missing values
@@ -104,6 +104,6 @@ The optimization plan marks several experiments with checkmarks, but its results
 - **Where did the 0.4316 figure come from, and in what units?** With normalization enabled, it is likely in standardized units rather than Nm/kg, but without the run config this can't be confirmed.
 - **Were the previous season's LSTM results saved?** They would give the TCN its missing baseline comparison.
 - **Does last year's trained model exist anywhere?** No checkpoint is in the repository.
-- **Was the window size ever tested?** The team believed it was 1.87 s; the small, default and large configs (1.2 s, 3.7 s, 10.1 s) were never compared in recorded results.
-- **Should the archive move to Python 3.11+?** Training crashes on macOS 26+ because SciPy 1.15.3, the newest release for Python 3.10, fails to load there; SciPy 1.16+ needs Python 3.11+. Our run used Google Colab (Linux) as a workaround. ([scipy#25635](https://github.com/scipy/scipy/issues/25635))
+- **Was the window size ever tested?** The team believed it was ≈0.94 s; the small, default and large configs (≈0.61 s, 1.87 s, 5.05 s) were never compared in recorded results.
+- **SciPy compatibility:** The macOS loading issue with SciPy was resolved in [PR #26](https://github.com/macexo/exoskeleton-ml/pull/26). ([scipy#25635](https://github.com/scipy/scipy/issues/25635))
 - **Is the model accurate enough for control?** Once errors are converted back to Nm/kg, they need comparing against typical joint torque sizes and the controls team's needs.
