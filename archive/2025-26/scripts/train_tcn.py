@@ -161,8 +161,7 @@ def validate(
         epoch: Current epoch number.
         target_stats: Target mean and std used to convert outputs and targets
             back to Nm/kg before computing metrics. If None, metrics use
-            normalized values.
-        
+            normalized values.   
     Returns:
         Tuple of (average loss, metrics dictionary).
     """
