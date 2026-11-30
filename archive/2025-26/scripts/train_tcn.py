@@ -149,6 +149,7 @@ def validate(
     criterion: nn.Module,
     device: torch.device,
     epoch: int,
+    target_stats: dict | None = None,
 ) -> tuple[float, dict]:
     """Validate on validation set.
 
@@ -158,7 +159,10 @@ def validate(
         criterion: Loss function.
         device: Device to run on.
         epoch: Current epoch number.
-
+        target_stats: Target mean and std used to convert outputs and targets
+            back to Nm/kg before computing metrics. If None, metrics use
+            normalized values.
+        
     Returns:
         Tuple of (average loss, metrics dictionary).
     """
@@ -169,6 +173,11 @@ def validate(
     running_metrics = RunningMetrics(num_joints=4)
 
     progress_bar = tqdm(loader, desc=f"Epoch {epoch} [Val]", leave=False)
+
+    # Turning stats into tensors
+    if target_stats is not None:
+        target_mean = torch.tensor(target_stats["mean"], device=device)
+        target_std = torch.tensor(target_stats["std"], device=device)
 
     for batch in progress_bar:
         inputs = batch["inputs"].to(device)
@@ -181,6 +190,11 @@ def validate(
         # Compute loss
         loss = masked_loss(outputs, targets, mask, criterion)
         total_loss += loss.item()
+
+        # Undo z-scoring so metrics are in Nm/kg (loss stays on normalized values)
+        if target_stats is not None:
+            outputs = outputs * target_std + target_mean
+            targets = targets * target_std + target_mean
 
         # Update running metrics (no tensor accumulation)
         running_metrics.update(outputs, targets, mask)
@@ -241,6 +255,9 @@ def train(cfg: DictConfig) -> None:
 
     with (output_dir / "normalization_stats.json").open("w") as f:
         json.dump(train_loader.dataset.normalization_stats, f, indent=2)
+
+    stats = train_loader.dataset.normalization_stats
+    target_stats = stats["targets"] if stats is not None else None
 
     print(f"Train batches: {len(train_loader)}")
     print(f"Val batches: {len(val_loader)}")
@@ -307,7 +324,7 @@ def train(cfg: DictConfig) -> None:
 
         # Validate
         val_loss, val_metrics = validate(
-            model, val_loader, criterion, device, epoch)
+            model, val_loader, criterion, device, epoch, target_stats)
         val_losses.append(val_loss)
 
         # Print metrics
@@ -377,7 +394,7 @@ def train(cfg: DictConfig) -> None:
 
     # Evaluate
     test_loss, test_metrics = validate(
-        model, test_loader, criterion, device, 0)
+        model, test_loader, criterion, device, 0, target_stats)
 
     print(f"\nTest Loss: {test_loss:.4f}")
     print(f"Test RMSE: {test_metrics['rmse_overall']:.4f} Nm/kg")
