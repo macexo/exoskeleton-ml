@@ -36,7 +36,7 @@ def test_tcn_forward():
     num_channels = [25, 25, 25, 25, 25]
     kernel_size = 7
     dropout = 0.2
-    eff_hist = (kernel_size - 1) * (2 ** len(num_channels) - 1) + 1
+    eff_hist = 1 + 2 * (kernel_size - 1) * (2 ** len(num_channels) - 1)
 
     # Create model
     model = TCN(
@@ -238,7 +238,7 @@ def test_different_model_sizes():
 
     for name, cfg in configs.items():
         num_levels = len(cfg["num_channels"])
-        eff_hist = (cfg["kernel_size"] - 1) * (2 ** num_levels - 1) + 1
+        eff_hist = 1 + 2 * (cfg["kernel_size"] - 1) * (2 ** num_levels - 1)
 
         model = TCN(
             input_size=28,
