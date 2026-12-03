@@ -50,41 +50,18 @@ def masked_loss(
     Args:
         outputs: Model predictions (batch, seq_len, 4).
         targets: Ground truth (batch, seq_len, 4).
-        mask: Validity mask (batch, seq_len).
+        mask: Validity mask (batch, seq_len) or (batch, seq_len, 4).
         criterion: Loss function.
 
     Returns:
         Masked loss value.
     """
-    # Expand mask to match output dimensions: (batch, seq_len, 4)
-    mask_expanded = mask.unsqueeze(-1).expand_as(targets)
-
-    # Create combined mask: valid positions AND non-NaN values in both outputs and targets
-    nan_mask_targets = ~torch.isnan(targets)
-    nan_mask_outputs = ~torch.isnan(outputs)
-    valid_mask = mask_expanded & nan_mask_targets & nan_mask_outputs
-
-    # Convert boolean mask to float
-    valid_mask_float = valid_mask.float()
-
-    # Compute squared error
-    squared_error = (outputs - targets) ** 2
-
-    # Apply mask to the squared error
-    masked_squared_error = squared_error * valid_mask_float
-
-    # Count valid elements
-    num_valid = valid_mask_float.sum()
-
-    # Check if we have any valid data
-    if num_valid == 0:
-        # Return zero loss if no valid data
-        return torch.tensor(0.0, device=outputs.device, requires_grad=True)
-
-    # Compute mean squared error over valid positions only
-    loss = masked_squared_error.sum() / num_valid
-
-    return loss
+    if mask.ndim == targets.ndim - 1:
+        mask = mask.unsqueeze(-1)
+    valid = mask & ~torch.isnan(targets) & ~torch.isnan(outputs)
+    if not valid.any():
+        return outputs[valid].sum()
+    return criterion(outputs[valid], targets[valid])
 
 
 def train_epoch(
@@ -110,14 +87,17 @@ def train_epoch(
     """
     model.train()
     total_loss = 0.0
-    num_batches = len(loader)
+    supervised_batches = 0
 
     progress_bar = tqdm(loader, desc=f"Epoch {epoch} [Train]", leave=False)
 
-    for batch_idx, batch in enumerate(progress_bar):
+    for batch in progress_bar:
         inputs = batch["inputs"].to(device)  # (batch, seq_len, 28)
         targets = batch["targets"].to(device)  # (batch, seq_len, 4)
-        mask = batch["mask"].to(device)  # (batch, seq_len)
+        mask = batch.get("target_valid", batch["mask"]).to(device)
+
+        if not mask.any():
+            continue
 
         # Forward pass
         optimizer.zero_grad()
@@ -134,11 +114,12 @@ def train_epoch(
 
         optimizer.step()
 
+        supervised_batches += 1
         # Update progress
         total_loss += loss.item()
         progress_bar.set_postfix({"loss": f"{loss.item():.4f}"})
 
-    avg_loss = total_loss / num_batches
+    avg_loss = total_loss / max(supervised_batches, 1)
     return avg_loss
 
 
@@ -167,6 +148,7 @@ def validate(
     """
     model.eval()
     total_loss = 0.0
+    supervised_batches = 0
 
     # Use running metrics to avoid memory accumulation
     running_metrics = RunningMetrics(num_joints=4)
@@ -181,7 +163,10 @@ def validate(
     for batch in progress_bar:
         inputs = batch["inputs"].to(device)
         targets = batch["targets"].to(device)
-        mask = batch["mask"].to(device)
+        mask = batch.get("target_valid", batch["mask"]).to(device)
+
+        if not mask.any():
+            continue
 
         # Forward pass
         outputs = model(inputs)
@@ -189,6 +174,8 @@ def validate(
         # Compute loss
         loss = masked_loss(outputs, targets, mask, criterion)
         total_loss += loss.item()
+
+        supervised_batches += 1
 
         # Undo z-scoring so metrics are in Nm/kg (loss stays on normalized values)
         if target_stats is not None:
@@ -201,7 +188,7 @@ def validate(
         progress_bar.set_postfix({"loss": f"{loss.item():.4f}"})
 
     # Compute average loss
-    avg_loss = total_loss / len(loader)
+    avg_loss = total_loss / max(supervised_batches, 1)
 
     # Compute final metrics from accumulated statistics
     metrics = running_metrics.compute()

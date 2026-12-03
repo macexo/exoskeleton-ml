@@ -288,6 +288,47 @@ class TestExoskeletonDatasetGetItem:
             assert item["inputs"].shape == (100, 28)
             assert item["targets"].shape == (100, 4)
 
+    def test_missing_targets_are_masked_per_joint(self, tmp_path, mock_hf_dataset):
+        with patch(
+            "exoskeleton_ml.data.datasets.download_and_cache_dataset",
+            return_value=mock_hf_dataset,
+        ):
+            dataset = ExoskeletonDataset(cache_dir=tmp_path, download=True, normalize=False)
+
+        trial_path = dataset.index[0]["file"]
+        trial = torch.load(trial_path, weights_only=True)
+        trial["targets"][0] = float("nan")
+        trial["targets"][1, 0] = float("nan")
+        torch.save(trial, trial_path)
+
+        batch = dataset.collate_fn([dataset[0], dataset[1]])
+
+        assert batch["target_valid"][0, 0].tolist() == [False, False, False, False]
+        assert batch["target_valid"][0, 1].tolist() == [False, True, True, True]
+        assert batch["target_valid"][0, 2].all()
+        assert batch["targets"][0, 0].eq(0).all()
+        assert batch["mask"][0, :3].all()
+        assert not batch["target_valid"][0, trial["sequence_length"]:].any()
+
+    def test_missing_input_is_zero_after_normalization(self, tmp_path, mock_hf_dataset):
+        with patch(
+            "exoskeleton_ml.data.datasets.download_and_cache_dataset",
+            return_value=mock_hf_dataset,
+        ):
+            dataset = ExoskeletonDataset(cache_dir=tmp_path, download=True, normalize=True)
+
+        trial_path = dataset.index[0]["file"]
+        trial = torch.load(trial_path, weights_only=True)
+        trial["inputs"][0, 0] = float("nan")
+        trial["inputs"][1, 0] = 0.0
+        torch.save(trial, trial_path)
+
+        stats = dataset.normalization_stats["inputs"]
+        assert stats["mean"][0] != 0.0
+        inputs = dataset[0]["inputs"]
+        assert inputs[0, 0].item() == 0.0
+        assert inputs[1, 0].item() == pytest.approx(-stats["mean"][0] / stats["std"][0])
+
     def test_getitem_all_indices(self, tmp_path, mock_hf_dataset):
         """Test that all indices can be accessed."""
         cache_dir = tmp_path / "cache"
