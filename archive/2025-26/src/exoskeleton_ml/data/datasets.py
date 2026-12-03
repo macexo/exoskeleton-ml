@@ -300,6 +300,7 @@ class ExoskeletonDataset(Dataset):
             Dictionary containing:
                 - inputs: (seq_len, 28) tensor
                 - targets: (seq_len, 4) tensor
+                - target_valid: (seq_len, 4) boolean tensor for observed torques
                 - participant: str
                 - trial_name: str
                 - mass_kg: float
@@ -308,10 +309,7 @@ class ExoskeletonDataset(Dataset):
         # Load preprocessed trial
         trial_data: dict[str, Any] = torch.load(self.index[idx]["file"])
 
-        # Replace NaN values with 0 before normalization
-        # NaN values in IMU/angle data often indicate sensor failures or missing data
-        trial_data["inputs"] = torch.nan_to_num(trial_data["inputs"], nan=0.0)
-        trial_data["targets"] = torch.nan_to_num(trial_data["targets"], nan=0.0)
+        trial_data["target_valid"] = ~torch.isnan(trial_data["targets"])
 
         # Apply normalization if enabled
         if self.normalize and self.normalization_stats is not None:
@@ -322,6 +320,9 @@ class ExoskeletonDataset(Dataset):
             targets_mean = torch.tensor(self.normalization_stats["targets"]["mean"])
             targets_std = torch.tensor(self.normalization_stats["targets"]["std"])
             trial_data["targets"] = (trial_data["targets"] - targets_mean) / (targets_std + 1e-8)
+
+        trial_data["inputs"] = torch.nan_to_num(trial_data["inputs"], nan=0.0)
+        trial_data["targets"] = torch.nan_to_num(trial_data["targets"], nan=0.0)
 
         return trial_data
 
@@ -339,6 +340,7 @@ class ExoskeletonDataset(Dataset):
             Dictionary containing:
                 - inputs: (batch_size, max_seq_len, 28) padded tensor
                 - targets: (batch_size, max_seq_len, 4) padded tensor
+                - target_valid: (batch_size, max_seq_len, 4) boolean tensor for observed torques
                 - lengths: (batch_size,) tensor with actual sequence lengths
                 - mask: (batch_size, max_seq_len) tensor (1=real, 0=padding)
                 - metadata: dict with participant info, trial names, masses
@@ -349,6 +351,7 @@ class ExoskeletonDataset(Dataset):
         # Pre-allocate tensors
         inputs = torch.zeros(batch_size, max_len, 28)
         targets = torch.zeros(batch_size, max_len, 4)
+        target_valid = torch.zeros_like(targets, dtype=torch.bool)
         lengths = torch.zeros(batch_size, dtype=torch.long)
         mask = torch.zeros(batch_size, max_len, dtype=torch.bool)
 
@@ -362,6 +365,7 @@ class ExoskeletonDataset(Dataset):
             seq_len = item["sequence_length"]
             inputs[i, :seq_len] = item["inputs"]
             targets[i, :seq_len] = item["targets"]
+            target_valid[i, :seq_len] = item["target_valid"]
             lengths[i] = seq_len
             mask[i, :seq_len] = True
 
@@ -372,6 +376,7 @@ class ExoskeletonDataset(Dataset):
         return {
             "inputs": inputs,
             "targets": targets,
+            "target_valid": target_valid,
             "lengths": lengths,
             "mask": mask,
             "metadata": {
