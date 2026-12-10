@@ -18,11 +18,14 @@ architecture:
   norm: weight_norm  # Normalization type (weight_norm, BatchNorm1d, LayerNorm)
 
 # Computed properties (for reference)
-# Effective history = (kernel_size - 1) * (2^num_levels - 1) + 1
+# Each block has two convolutions, so:
+# Receptive field = 1 + 2 * (kernel_size - 1) * (2^num_levels - 1)
 # For kernel_size=7, num_levels=5:
-#   eff_hist = (7 - 1) * (2^5 - 1) + 1 = 6 * 31 + 1 = 187 timesteps
-# At 100Hz sampling rate, this is 1.87 seconds of history
-effective_history: 187  # timesteps
+#   = 1 + 2 * 6 * 31 = 373 timesteps = 3.73 s at 100 Hz
+# effective_history below is NOT the receptive field: it is the ONNX export
+# window (export_onnx.py), kept at 187 to match the Pi. Use tcn_pi for a model
+# whose receptive field fits that window exactly.
+effective_history: 187  # timesteps (ONNX export window)
 receptive_field_ms: 1870  # milliseconds at 100Hz
 
 # Normalization (handled by dataset, model normalization disabled)

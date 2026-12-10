@@ -17,8 +17,9 @@ architecture:
   activation: ReLU
   norm: weight_norm
 
-# Effective history = (9 - 1) * (2^6 - 1) + 1 = 8 * 63 + 1 = 505 timesteps
-effective_history: 505  # timesteps
+# Receptive field (two convolutions per block) = 1 + 2 * (9 - 1) * (2^6 - 1) = 1 + 2 * 8 * 63 = 1009 timesteps
+# effective_history below is the ONNX export window (export_onnx.py), not the receptive field
+effective_history: 505  # timesteps (ONNX export window)
 receptive_field_ms: 5050  # milliseconds at 100Hz (5 seconds!)
 
 normalization:
