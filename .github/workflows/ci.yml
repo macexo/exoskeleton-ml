@@ -19,3 +19,16 @@ jobs:
         run: uv run ruff check .
       - name: Test
         run: uv run pytest
+        
+  archive-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: archive/2025-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.0
+      - name: Install archive dependencies
+        run: uv sync --locked
+      - name: Test archive
+        run: uv run pytest
