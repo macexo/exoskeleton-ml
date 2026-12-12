@@ -47,7 +47,8 @@ exoskeleton-ml/
 ├── configs/                     # Training and experiment configuration
 ├── scripts/                     # Entry points (train, evaluate, export, run inference)
 ├── tests/                       # Automated tests
-├── docs/                        # Design docs, interface specs, research notes
+├── docs/                        # Design docs, interface specs, reviews, and plans
+├── research/                    # Experiments and research reports, one folder per topic
 ├── sandbox/                     <-- Onboarding practice projects (one folder per member)
 ├── archive/
 │   └── 2025-26/                 <-- Last year's code, kept for reference (not actively developed)

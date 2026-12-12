@@ -14,7 +14,8 @@ This guide covers how we track work, write code, and get it merged.
 | Folder | Description |
 |---|---|
 | `src/exo_ml/` | This year's code: data, models, training, evaluation, inference |
-| `docs/` | Design docs, research reports, and plans (see [`docs/README.md`](docs/README.md)) |
+| `docs/` | Design docs, reviews, specs, and plans (see [`docs/README.md`](docs/README.md)) |
+| `research/<topic>/` | Experiments and research reports, one folder per topic (see [`research/README.md`](research/README.md)) |
 | `sandbox/<your-name>/` | Onboarding practice projects. Only edit your own folder. |
 | `archive/2025-26/` | Last year's code, fixed up and migrated to uv. **Only** changes needed to run and reproduce it (setup, bug fixes, docs). No new features. |
 

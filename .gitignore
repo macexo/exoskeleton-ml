@@ -75,6 +75,7 @@ ipython_config.py
 /data/
 /archive/*/data/
 /sandbox/**/data/
+/research/**/data/
 *.csv
 *.h5
 *.hdf5
