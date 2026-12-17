@@ -56,3 +56,20 @@ def test_validate_without_stats_keeps_normalized_metrics() -> None:
     # Assert: no stats means no conversion, so the error stays 1
     assert metrics["rmse_overall"] == pytest.approx(1.0)
     assert metrics["mae_overall"] == pytest.approx(1.0)
+
+
+def test_validate_excludes_missing_joint_labels() -> None:
+    batch = make_batch()
+    batch["target_valid"] = torch.tensor(
+        [[[True, False, True, False], [True, True, True, True], [False, False, False, False]]]
+    )
+    batch["inputs"][0, 0, 1::2] = 100.0
+
+    loss, metrics = train_tcn.validate(
+        EchoModel(), [batch], nn.MSELoss(), torch.device("cpu"), 1
+    )
+
+    assert loss == pytest.approx(1.0)
+    assert metrics["rmse_overall"] == pytest.approx(1.0)
+    assert metrics["rmse_hip_r"] == pytest.approx(1.0)
+    assert metrics["rmse_knee_r"] == pytest.approx(1.0)

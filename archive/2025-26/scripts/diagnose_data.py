@@ -1,6 +1,9 @@
 """Quick diagnostic script to check for data issues."""
 
+from pathlib import Path
+
 import torch
+import yaml
 from datasets import load_from_disk
 
 # Load HF dataset
@@ -36,7 +39,7 @@ for i in range(min(5, len(dataset))):
     print(f"  Angle feature 0 - mean: {angle_features[:, 0].mean().item():.4f}, std: {angle_features[:, 0].std().item():.4f}")
 
 print("\n" + "="*60)
-print("Checking across all trials...")
+print("Checking randomly sampled trials...")
 
 # Sample 10 random trials
 import random
@@ -62,3 +65,31 @@ if not all_has_nan and not all_has_inf:
     print("✅ No NaN or inf values found in sampled trials")
 else:
     print(f"⚠️  Found issues: NaN={all_has_nan}, inf={all_has_inf}")
+
+# Count missing torque labels at the configured training sample rate.
+config_path = Path(__file__).resolve().parents[1] / "configs/data/phase1.yaml"
+config = yaml.safe_load(config_path.read_text())
+stride = config["preprocessing"].get("downsample_factor", 1)
+split_by_participant = {
+    participant: split
+    for split, participants in config["splits"].items()
+    for participant in participants
+}
+counts_by_split = {
+    split: torch.zeros(5, dtype=torch.long) for split in config["splits"]
+}
+for trial in dataset.select_columns(["participant", "moment_targets"]):
+    split = split_by_participant.get(trial["participant"])
+    if split is None:
+        continue
+    targets = torch.tensor(trial["moment_targets"][::stride], dtype=torch.float32)
+    missing = targets.isnan().sum(dim=1)
+    counts_by_split[split] += missing.bincount(minlength=5)
+
+print(f"\nMissing torque labels by timestep (downsample factor {stride})")
+print(f"{'Split':<12} {'None missing':>14} {'1–3 missing':>14} {'All 4 missing':>14}")
+for split, counts in counts_by_split.items():
+    complete = counts[0].item()
+    partial = counts[1:4].sum().item()
+    all_missing = counts[4].item()
+    print(f"{split:<12} {complete:>14,} {partial:>14,} {all_missing:>14,}")

@@ -41,13 +41,12 @@ class RunningMetrics:
         Args:
             predictions: Model predictions of shape (batch, seq_len, num_joints).
             targets: Ground truth of shape (batch, seq_len, num_joints).
-            mask: Validity mask of shape (batch, seq_len).
+            mask: Validity mask with shape (batch, seq_len) or matching targets.
         """
-        # Expand mask to match predictions shape
-        mask_expanded = mask.unsqueeze(-1).expand_as(predictions)
 
-        # Combined validity mask
-        valid_mask = mask_expanded & ~torch.isnan(predictions) & ~torch.isnan(targets)
+        if mask.ndim == predictions.ndim - 1:
+            mask = mask.unsqueeze(-1)
+        valid_mask = mask & ~torch.isnan(predictions) & ~torch.isnan(targets)
 
         # Extract valid values
         pred_valid = predictions[valid_mask]
