@@ -20,7 +20,7 @@ architecture:
 # Receptive field (two convolutions per block) = 1 + 2 * (5 - 1) * (2^4 - 1) = 1 + 2 * 4 * 15 = 121 timesteps
 # effective_history below is the ONNX export window (export_onnx.py), not the receptive field
 effective_history: 61  # timesteps (ONNX export window)
-receptive_field_ms: 610  # milliseconds at 100Hz
+receptive_field_ms: 1210  # milliseconds at 100Hz
 
 normalization:
   enabled: false

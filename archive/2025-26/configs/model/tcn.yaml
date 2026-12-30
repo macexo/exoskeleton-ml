@@ -26,7 +26,7 @@ architecture:
 # window (export_onnx.py), kept at 187 to match the Pi. Use tcn_pi for a model
 # whose receptive field fits that window exactly.
 effective_history: 187  # timesteps (ONNX export window)
-receptive_field_ms: 1870  # milliseconds at 100Hz
+receptive_field_ms: 3730  # milliseconds at 100Hz
 
 # Normalization (handled by dataset, model normalization disabled)
 normalization:
