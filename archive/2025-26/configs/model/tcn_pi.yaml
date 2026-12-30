@@ -1,0 +1,38 @@
+# TCN sized for the Pi's 187-sample window at 100 Hz
+# Copy of tcn.yaml with kernel_size 4 so the receptive field is exactly 187
+
+name: tcn_pi
+type: tcn
+
+# Architecture parameters
+architecture:
+  input_size: 28  # 24 IMU features + 4 joint angles
+  output_size: 4  # 4 joint moments (hip/knee left/right)
+
+  # TCN-specific parameters
+  num_channels: [25, 25, 25, 25, 25]  # 5 layers with 25 channels each
+  kernel_size: 4  # Kernel size for convolutions
+  dropout: 0.2  # Dropout probability
+  spatial_dropout: false  # Use standard dropout (not spatial/2D)
+  activation: ReLU  # Activation function
+  norm: weight_norm  # Normalization type (weight_norm, BatchNorm1d, LayerNorm)
+
+# Computed properties (for reference)
+# Each block has two convolutions, so:
+# Receptive field = 1 + 2 * (kernel_size - 1) * (2^num_levels - 1)
+#   = 1 + 2 * 3 * 31 = 187 timesteps = 1.87 s at 100 Hz (the Pi's window)
+effective_history: 187  # timesteps (also the ONNX export window)
+receptive_field_ms: 1870  # milliseconds at 100Hz
+
+# Normalization (handled by dataset, model normalization disabled)
+normalization:
+  enabled: false  # Dataset already normalizes, model just passes through
+  use_dataset_stats: true  # Use normalization stats from dataset
+
+# Weight initialization
+initialization:
+  conv_std: 0.01  # Standard deviation for conv layer initialization
+  linear_std: 0.01  # Standard deviation for linear layer initialization
+
+# Model size estimation (approximate)
+estimated_params: 27000  # New rough estimate of trainable parameters (47,000 -> 27,000)

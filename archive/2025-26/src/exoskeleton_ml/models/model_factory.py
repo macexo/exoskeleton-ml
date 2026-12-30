@@ -34,7 +34,7 @@ def create_model(config: DictConfig) -> nn.Module:
         # Calculate effective history
         num_levels = len(config.architecture.num_channels)
         kernel_size = config.architecture.kernel_size
-        eff_hist = (kernel_size - 1) * (2**num_levels - 1) + 1
+        eff_hist = 1 + 2 * (kernel_size - 1) * (2**num_levels - 1)
 
         return TCN(
             input_size=config.architecture.input_size,
